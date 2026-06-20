@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: cvscoringsystem
+
+  datasource:
+    url: jdbc:oracle:thin:@localhost:1521/FREEPDB1
+    username: cvuser
+    password: cvpass123
+    driver-class-name: oracle.jdbc.OracleDriver
+
+  jpa:
+    database-platform: org.hibernate.dialect.OracleDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+ollama:
+  url: http://localhost:11434
+  model: llama3.2
+  timeout:
+    connect: 10
+    read: 120
+

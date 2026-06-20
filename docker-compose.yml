@@ -1,0 +1,107 @@
+version: '3.8'
+
+services:
+  oracle:
+    image: gvenzl/oracle-free:slim-faststart
+    container_name: oracle-db
+    environment:
+      ORACLE_PASSWORD: oracle123
+      APP_USER: cvuser
+      APP_USER_PASSWORD: cvpass123
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+      start_interval: 5s
+    networks:
+      - cv-network
+
+  # Ollama (Local LLM)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    networks:
+      - cv-network
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Ollama Model Puller (pulls llama3.2 on startup)
+  ollama-init:
+    image: curlimages/curl:latest
+    container_name: cv-ollama-init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    entrypoint: >
+      sh -c "
+        echo 'Pulling llama3.2 model...' &&
+        curl -X POST http://ollama:11434/api/pull -d '{\"name\": \"llama3.2\"}' &&
+        echo 'Model pulled successfully!'
+      "
+    networks:
+      - cv-network
+    restart: "no"
+
+  # # Spring Boot Backend
+  # backend:
+  #   build:
+  #     context: ./backend
+  #     dockerfile: Dockerfile
+  #   container_name: cv-backend
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     SPRING_DATASOURCE_URL: jdbc:oracle:thin:@oracle-db:1521/FREEPDB1
+  #     SPRING_DATASOURCE_USERNAME: cvuser
+  #     SPRING_DATASOURCE_PASSWORD: cvpass123
+  #     OLLAMA_BASE_URL: http://ollama:11434
+  #     OLLAMA_MODEL: llama3.2
+  #   depends_on:
+  #     oracle-db:
+  #       condition: service_healthy
+  #     ollama:
+  #       condition: service_healthy
+  #   networks:
+  #     - cv-network
+  #   volumes:
+  #     - uploaded-cvs:/app/uploads
+  #   restart: on-failure
+
+  # # Nginx Frontend
+  # frontend:
+  #   image: nginx:alpine
+  #   container_name: cv-frontend
+  #   ports:
+  #     - "80:80"
+  #   volumes:
+  #     - ./frontend:/usr/share/nginx/html:ro
+  #     - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  #   depends_on:
+  #     - backend
+  #   networks:
+  #     - cv-network
+
+volumes:
+  oracle-data:
+  ollama-data:
+  uploaded-cvs:
+
+networks:
+  cv-network:
+    driver: bridge
